@@ -41,7 +41,8 @@ would leave this chronically behind). It:
    release (`7.0.12` -> `7.0.13`) landing before that PR is merged updates it, so
    in-between patch releases are skipped. A new series (`7.0` -> `7.1`, `7.x` -> `8.0`)
    gets a separate PR, so an unmerged series is never replaced. If the open PR already has this exact bump on top of current `main`, the run
-   stops here, so nothing is re-pushed and CI isn't re-run. The bot **won't** overwrite
+   stops here and nothing is re-pushed; it only retries checks whose tests never
+   started (see "Checks that never got a runner" below). The bot **won't** overwrite
    that branch if its last commit wasn't made by the bot itself (e.g. a maintainer pushed
    patch-rework commits there) — it leaves a comment on the PR instead and waits for a
    human to reconcile it. With no open PR to comment on, it raises a `::warning::` on the
@@ -51,6 +52,15 @@ would leave this chronically behind). It:
    restriction: pushes and PRs authored by the workflow's own `GITHUB_TOKEN` do not
    trigger other `push`/`pull_request`-triggered workflows (it's an anti-recursion
    guard). Without this explicit dispatch, a bot-opened PR would show zero CI checks.
+
+**Checks that never got a runner.** GitHub sometimes cancels a job because no macOS runner
+picked it up, which turns the PR red although no test ran. When the open PR is otherwise up
+to date, the daily run looks at the `test.yml` and `e2e.yml` runs for the branch's current
+commit (`.github/scripts/retry_unstarted_checks.py`) and dispatches a workflow again, at
+most once per daily run, if none of its runs got as far as a first step. A check that
+passed, is queued or running, or failed after it started (a failed test, but also a failed
+conda setup) is left alone: real failures are for a person. The bot's pushes also leave
+`pull_request` runs marked `action_required`; those never ran anything and are ignored.
 
 ### No auto-merge — and why that's not just caution for its own sake
 

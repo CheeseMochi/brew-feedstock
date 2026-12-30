@@ -64,10 +64,13 @@ jobs:
             # meta.yaml on main stays behind until the bump merges, so this
             # step runs every day. Skip when the open PR already has this exact
             # bump on top of current main: re-pushing would only re-run CI.
+            # The one thing still worth doing is retrying checks that never got
+            # a runner, since nothing else would start them before the next bump.
             if [ -n "$open_pr" ] \
               && [ "$(git rev-parse "origin/$branch^")" = "$(git rev-parse HEAD)" ] \
               && git diff --quiet "origin/$branch" -- recipe/meta.yaml recipe/build.sh; then
-              echo "PR #$open_pr already bumps to ${NEW_VERSION} on current main -- nothing to do"
+              echo "PR #$open_pr already bumps to ${NEW_VERSION} on current main -- not pushing again"
+              python3 .github/scripts/retry_unstarted_checks.py "$branch" "$(git rev-parse "origin/$branch")"
               exit 0
             fi
           fi

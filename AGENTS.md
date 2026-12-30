@@ -52,6 +52,7 @@ recipe/
 tests/
   run.sh                       # orchestrator
   test_scripts.sh              # validates activate/deactivate/post-link with mock $CONDA_PREFIX
+  test_version_check.sh        # version-check.yml's retry of unstarted checks, with a fake `gh` (offline)
   test_patch.sh                # clones brew source, dry-runs patch, diffs changes
   test_build.sh                # runs conda-build, extracts and validates the .conda artifact
   test_e2e.sh                  # build → install in temp env → brew install hello + sqlite +
@@ -59,6 +60,7 @@ tests/
                                 # and the build-prefix size mismatch warns instead of aborting → deactivate
 .github/
   scripts/bump_brew_version.py # bumps meta.yaml + build.sh to a given/latest brew version
+  scripts/retry_unstarted_checks.py # re-dispatches a bump PR's checks that never got a runner
   workflows/
     test.yml                   # tests/run.sh quick on push to main + every PR
     e2e.yml                    # tests/run.sh e2e on PRs touching recipe/**

@@ -17,6 +17,7 @@ bash tests/run.sh e2e       # full pipeline: build → install → brew test
 |------|------|
 | `run.sh` | Orchestrator — runs all groups, reports PASS/FAIL summary |
 | `test_scripts.sh` | Validates activate/deactivate/post-link with mock `$CONDA_PREFIX` |
+| `test_version_check.sh` | Runs `version-check.yml`'s PR step and its retry of unstarted checks against temp git repos and a fake `gh` (offline) |
 | `test_patch.sh` | Clones brew source, dry-runs `patch --dryrun`, diffs changed files |
 | `test_build.sh` | Runs `conda-build -c conda-forge recipe/`, extracts the `.conda` artifact, checks paths |
 | `test_e2e.sh` | Full pipeline: build → install in temp env → `brew install hello` (bottle check) → `brew install sqlite` + `otool -L` (proves the relocation patch actually rewrote paths) → deactivation cleanup |

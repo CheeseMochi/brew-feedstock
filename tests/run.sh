@@ -1,12 +1,13 @@
 #!/bin/bash
 # tests/run.sh — Entry point for condabrew test suite.
-# Usage: ./run.sh [quick|e2e|scripts|patch|build|all]
-#   quick      Run scripts, patch, build (skip slow e2e)     — default
-#   e2e        Run only end-to-end tests
-#   scripts    Run only shell script validation
-#   patch      Run only patch validation
-#   build      Run only build validation
-#   all        Run everything including e2e
+# Usage: ./run.sh [quick|e2e|scripts|version_check|patch|build|all]
+#   quick          Run scripts, version_check, patch, build (skip slow e2e) — default
+#   e2e            Run only end-to-end tests
+#   scripts        Run only shell script validation
+#   version_check  Run only version-check.yml validation (offline)
+#   patch          Run only patch validation
+#   build          Run only build validation
+#   all            Run everything including e2e
 
 set -uo pipefail
 
@@ -61,16 +62,18 @@ run_group() {
 # Decide which groups to run
 arg="${1:-quick}"
 run_scripts=true
+run_version_check=true
 run_patch=true
 run_build=true
 run_e2e=true
 
 case "$arg" in
     quick)   run_e2e=false ;;
-    e2e)     run_scripts=false; run_patch=false; run_build=false ;;
-    scripts) run_patch=false; run_build=false; run_e2e=false ;;
-    patch)   run_scripts=false; run_build=false; run_e2e=false ;;
-    build)   run_scripts=false; run_patch=false; run_e2e=false ;;
+    e2e)     run_scripts=false; run_version_check=false; run_patch=false; run_build=false ;;
+    scripts) run_version_check=false; run_patch=false; run_build=false; run_e2e=false ;;
+    version_check) run_scripts=false; run_patch=false; run_build=false; run_e2e=false ;;
+    patch)   run_scripts=false; run_version_check=false; run_build=false; run_e2e=false ;;
+    build)   run_scripts=false; run_version_check=false; run_patch=false; run_e2e=false ;;
     all)     ;; # run everything
     *)       echo "Unknown arg '$arg', running all";;
 esac
@@ -80,6 +83,7 @@ echo -e "${CYAN}  condabrew test suite   (arg=$arg, $(date '+%Y-%m-%d %H:%M'))${
 echo -e "${CYAN}==========================================================${NC}"
 
 $run_scripts && run_group scripts || true
+$run_version_check && run_group version_check || true
 $run_patch && run_group patch || true
 $run_build && run_group build || true
 $run_e2e && run_group e2e || true
