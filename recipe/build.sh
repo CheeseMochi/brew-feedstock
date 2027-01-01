@@ -52,12 +52,20 @@ rm -rf "${HOMEBREW_INSTALL_DIR}/.git"
 # Homebrew's repo, undoing the .git removal above and every patched file,
 # including this package's own path-rewrite patch.
 #
+# HOMEBREW_NO_AUTO_UPDATE alone also stops brew from ever refreshing formula
+# metadata it has already cached (Homebrew::API.fetch_api_files!), and that
+# cache is shared with any other Homebrew on the machine. Old metadata points at
+# old bottle manifests, which brew 7.0.2x rejects with "has no build provenance
+# attestation". HOMEBREW_FORCE_API_AUTO_UPDATE refreshes the metadata only; it
+# does not run `brew update`, so the patched files are safe.
+#
 # This is not a shell script: bin/brew only loads lines that start with
 # HOMEBREW_ and passes each one to `export` as-is. An `export ` prefix makes it
 # skip the line without any error, and quotes become part of the value.
 mkdir -p "${HOMEBREW_INSTALL_DIR}/etc/homebrew"
 cat > "${HOMEBREW_INSTALL_DIR}/etc/homebrew/brew.env" << 'BREW_ENV'
 HOMEBREW_NO_AUTO_UPDATE=1
+HOMEBREW_FORCE_API_AUTO_UPDATE=1
 HOMEBREW_NO_ANALYTICS=1
 BREW_ENV
 

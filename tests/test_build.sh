@@ -180,6 +180,11 @@ check_exists "etc/conda/deactivate.d/brew-deactivate.sh exists" \
     "$EXTRACT_DIR/etc/conda/deactivate.d/brew-deactivate.sh"
 check_file_contains "brew.env sets HOMEBREW_NO_AUTO_UPDATE" \
     "$homebrew_dir/etc/homebrew/brew.env" "HOMEBREW_NO_AUTO_UPDATE=1"
+# Without this, NO_AUTO_UPDATE also freezes the formula metadata cached in the
+# user's shared Homebrew cache, and brew 7.0.2x rejects bottles it lists as
+# having no build provenance attestation.
+check_file_contains "brew.env keeps formula metadata fresh (HOMEBREW_FORCE_API_AUTO_UPDATE)" \
+    "$homebrew_dir/etc/homebrew/brew.env" "HOMEBREW_FORCE_API_AUTO_UPDATE=1"
 # bin/brew skips any line that doesn't start with HOMEBREW_, so an `export `
 # prefix disables the setting while the check above still passes.
 check_file_lacks "brew.env has no 'export' prefix (bin/brew would skip the line)" \
