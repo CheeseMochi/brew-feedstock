@@ -66,8 +66,9 @@ conda setup) is left alone: real failures are for a person. The bot's pushes als
 
 conda-forge's own bot (`regro-cf-autotick-bot`) auto-merges version bumps once CI is
 green. This feedstock deliberately doesn't, because `recipe/conda-brew-path-rewrite.patch`
-patches three of Homebrew's own Ruby files directly (`bottle_specification.rb`,
-`formula_installer.rb`, `keg_relocate.rb`) plus `bin/brew` — unlike a typical
+patches four of Homebrew's own Ruby files directly (`bottle_specification.rb`,
+`formula_installer.rb`, `keg_relocate/placeholders.rb`, `keg_relocate/build_prefix.rb`)
+plus `bin/brew` — unlike a typical
 build-from-source recipe, "the patch still applies" and "the patch still does the right
 thing" are different claims, and only the second one is what actually matters.
 
@@ -235,8 +236,9 @@ cd "brew-$version"
 patch -p1 --forward < ~/coding/brew-feedstock/recipe/conda-brew-path-rewrite.patch
 ```
 
-Read each `.rej`, hand-edit the four targets — `Library/Homebrew/bottle_specification.rb`,
-`formula_installer.rb`, `keg_relocate.rb`, `bin/brew` — then regenerate:
+Read each `.rej`, hand-edit the five targets — `Library/Homebrew/bottle_specification.rb`,
+`formula_installer.rb`, `keg_relocate/placeholders.rb`, `keg_relocate/build_prefix.rb`,
+`bin/brew` — then regenerate:
 
 ```bash
 find . \( -name '*.rej' -o -name '*.orig' \) -delete
@@ -247,21 +249,22 @@ git diff HEAD > ~/coding/brew-feedstock/recipe/conda-brew-path-rewrite.patch
 doesn't hand you an empty patch. Clearing the `.rej`/`.orig` files first keeps the next apply
 attempt readable — they're untracked, so they never reach the patch either way.
 
-The rework has to preserve six behaviors. Five are asserted by `tests/run.sh patch` and
-`build`; the sixth is on you to eyeball, so read the regenerated diff before committing it:
+The rework has to preserve six behaviors. All six are asserted by `tests/run.sh patch` and
+`build`, but only as text in the patch or the patched files, so still read the regenerated
+diff before committing it:
 
 | File | Must still | Asserted? |
 |---|---|:--:|
 | `bottle_specification.rb` | `compatible_locations?` returns `true` unconditionally | yes |
-| `formula_installer.rb` | force `skip_linkage = false` | yes |
-| `keg_relocate.rb` | add the `/opt/homebrew` + `/usr/local` replacement pairs | yes |
-| `keg_relocate.rb` | add them **additively** — the original `:repository` pair stays | **no** |
-| `keg_relocate.rb` | downgrade the size-mismatch `raise` to `opoo` + `next` | yes |
+| `formula_installer.rb` | force `skip_linkage = false`, after `needs_linkage_fix` is computed from upstream's value | yes (not the order) |
+| `keg_relocate/placeholders.rb` | add the `/opt/homebrew` + `/usr/local` replacement pairs | yes |
+| `keg_relocate/placeholders.rb` | add them **additively** — the original `:repository` pair stays | yes |
+| `keg_relocate/build_prefix.rb` | warn and return early when the new prefix is longer, ahead of upstream's `raise` | yes |
 | `bin/brew` | `HOMEBREW_PREFIX="${HOMEBREW_REPOSITORY}"` after symlink resolution | yes |
 
-The unasserted one has bitten this recipe before — an earlier revision of the patch dropped
-`add_replacement_pair(:repository, ...)` entirely (see AGENTS.md's Patch section). Tests would
-not catch a repeat.
+The `:repository` one has bitten this recipe before — an earlier revision of the patch dropped
+`add_replacement_pair(:repository, ...)` entirely (see AGENTS.md's Patch section).
+`tests/test_patch.sh` now checks that the line is still there in the patched source.
 
 **4. Re-test from the repo:**
 

@@ -1,7 +1,8 @@
 diff --git a/Library/Homebrew/bottle_specification.rb b/Library/Homebrew/bottle_specification.rb
+index 91fb3bc..a9ee3de 100644
 --- a/Library/Homebrew/bottle_specification.rb
 +++ b/Library/Homebrew/bottle_specification.rb
-@@ -93,23 +93,12 @@
+@@ -108,23 +108,12 @@ class BottleSpecification
        .returns(T::Boolean)
    }
    def compatible_locations?(tag: Utils::Bottles.tag, built_prefix: nil, padded_prefix: false)
@@ -23,7 +24,7 @@ diff --git a/Library/Homebrew/bottle_specification.rb b/Library/Homebrew/bottle_
 -
 -    compatible_cellar && compatible_prefix
 +    # conda-brew relocates every bottle's absolute paths at install time (see
-+    # keg_relocate.rb's literal-path replacement pairs and
++    # keg_relocate/placeholders.rb's literal-path replacement pairs and
 +    # formula_installer.rb's unconditional relocation), so Cellar/prefix length
 +    # or exact-match no longer gates pouring -- every
 +    # bottle is compatible regardless of its declared cellar (or padded built_prefix).
@@ -32,33 +33,24 @@ diff --git a/Library/Homebrew/bottle_specification.rb b/Library/Homebrew/bottle_
  
    # Does the {Bottle} this {BottleSpecification} belongs to need to be relocated?
 diff --git a/Library/Homebrew/formula_installer.rb b/Library/Homebrew/formula_installer.rb
+index d119f19..9d294c6 100644
 --- a/Library/Homebrew/formula_installer.rb
 +++ b/Library/Homebrew/formula_installer.rb
-@@ -1770,7 +1770,8 @@
-     tab.write
- 
-     keg = Keg.new(formula.prefix)
--    skip_linkage = formula.bottle_specification.skip_relocation?(tab:)
-+    # Always run relocation - placeholders in bottles handle path rewriting
+@@ -1686,6 +1686,9 @@ class FormulaInstaller # rubocop:disable Metrics/ClassLength
+     bottle_specification = T.let(formula.bottle_specification, BottleSpecification)
+     skip_linkage = bottle_specification.skip_relocation?(tab:)
+     needs_linkage_fix = !skip_linkage
++    # conda-brew: Always run relocation - placeholders in bottles handle path
++    # rewriting. Set after needs_linkage_fix so that keeps upstream's value.
 +    skip_linkage = false
      if Homebrew::EnvConfig.bottle_domain_custom? && tab.changed_files.nil?
        opoo_once <<~EOS
          No bottle relocation metadata was found for this `HOMEBREW_BOTTLE_DOMAIN`.
-diff --git a/Library/Homebrew/keg_relocate.rb b/Library/Homebrew/keg_relocate.rb
---- a/Library/Homebrew/keg_relocate.rb
-+++ b/Library/Homebrew/keg_relocate.rb
-@@ -211,6 +211,10 @@
-     relocation.add_replacement_pair(:prefix, PREFIX_PLACEHOLDER, HOMEBREW_PREFIX.to_s)
-     relocation.add_replacement_pair(:cellar, CELLAR_PLACEHOLDER, HOMEBREW_CELLAR.to_s)
-     relocation.add_replacement_pair(:repository, REPOSITORY_PLACEHOLDER, HOMEBREW_REPOSITORY.to_s)
-+    # Bottles built for the stock macOS prefixes hardcode absolute paths (not
-+    # placeholder tokens), so rewrite those literally to the conda-scoped prefix.
-+    relocation.add_replacement_pair(:default_macos_arm, "/opt/homebrew", HOMEBREW_PREFIX.to_s)
-+    relocation.add_replacement_pair(:default_macos_intel, "/usr/local", HOMEBREW_PREFIX.to_s)
-     relocation.add_replacement_pair(:library, LIBRARY_PLACEHOLDER, HOMEBREW_LIBRARY.to_s)
-     relocation.add_replacement_pair(:perl, PERL_PLACEHOLDER, "#{HOMEBREW_PREFIX}/opt/perl/bin/perl")
-     if (openjdk = openjdk_dep_name_if_applicable)
-@@ -323,6 +327,20 @@
+diff --git a/Library/Homebrew/keg_relocate/build_prefix.rb b/Library/Homebrew/keg_relocate/build_prefix.rb
+index a7b86e2..eddbb36 100644
+--- a/Library/Homebrew/keg_relocate/build_prefix.rb
++++ b/Library/Homebrew/keg_relocate/build_prefix.rb
+@@ -39,6 +39,20 @@ class Keg
             files: T.nilable(T::Array[Pathname])).returns(T::Array[Pathname])
    }
    def relocate_build_prefix(keg, old_prefix, new_prefix, files: nil)
@@ -79,10 +71,26 @@ diff --git a/Library/Homebrew/keg_relocate.rb b/Library/Homebrew/keg_relocate.rb
      if Sandbox.isolate_operation?
        return JSON.parse(
          Sandbox.operation("relocate_prefix", JSON.generate(path: path.to_s, keg: keg.path.to_s,
+diff --git a/Library/Homebrew/keg_relocate/placeholders.rb b/Library/Homebrew/keg_relocate/placeholders.rb
+index 02d6486..9b9cb9f 100644
+--- a/Library/Homebrew/keg_relocate/placeholders.rb
++++ b/Library/Homebrew/keg_relocate/placeholders.rb
+@@ -96,6 +96,10 @@ class Keg
+     relocation.add_replacement_pair(:prefix, PREFIX_PLACEHOLDER, HOMEBREW_PREFIX.to_s)
+     relocation.add_replacement_pair(:cellar, CELLAR_PLACEHOLDER, HOMEBREW_CELLAR.to_s)
+     relocation.add_replacement_pair(:repository, REPOSITORY_PLACEHOLDER, HOMEBREW_REPOSITORY.to_s)
++    # Bottles built for the stock macOS prefixes hardcode absolute paths (not
++    # placeholder tokens), so rewrite those literally to the conda-scoped prefix.
++    relocation.add_replacement_pair(:default_macos_arm, "/opt/homebrew", HOMEBREW_PREFIX.to_s)
++    relocation.add_replacement_pair(:default_macos_intel, "/usr/local", HOMEBREW_PREFIX.to_s)
+     relocation.add_replacement_pair(:library, LIBRARY_PLACEHOLDER, HOMEBREW_LIBRARY.to_s)
+     relocation.add_replacement_pair(:perl, PERL_PLACEHOLDER, "#{HOMEBREW_PREFIX}/opt/perl/bin/perl")
+     if (openjdk = openjdk_dep_name_if_applicable)
 diff --git a/bin/brew b/bin/brew
+index d999c5f..7d4e287 100755
 --- a/bin/brew
 +++ b/bin/brew
-@@ -93,6 +93,12 @@
+@@ -95,6 +95,12 @@ if [[ -L "${HOMEBREW_BREW_FILE}" ]]
  then
    BREW_FILE_DIRECTORY="$(symlink_target_directory "${HOMEBREW_BREW_FILE}" "${BREW_FILE_DIRECTORY}")"
    HOMEBREW_REPOSITORY="${BREW_FILE_DIRECTORY%/*}"

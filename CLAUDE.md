@@ -38,10 +38,10 @@ auto-tags; a human always reviews before a version bump lands or a release ships
 - **`post-link.sh` must use `$PREFIX`, never `$CONDA_PREFIX`** — link scripts don't get `$CONDA_PREFIX`
   reliably, and using it silently degrades every path to filesystem root instead of erroring.
 - **`recipe/conda-brew-path-rewrite.patch` is the core logic.** It touches `bottle_specification.rb`,
-  `formula_installer.rb`, and `keg_relocate.rb`; the `keg_relocate.rb` hunk adds `/opt/homebrew` and
-  `/usr/local` replacement pairs *additively* alongside the original `:repository` pair — don't drop
-  `:repository`. `build.sh` treats a failed patch apply as a hard build failure (by design — don't
-  reintroduce silent skipping).
+  `formula_installer.rb`, `keg_relocate/placeholders.rb`, `keg_relocate/build_prefix.rb` and `bin/brew`;
+  the `placeholders.rb` hunk adds `/opt/homebrew` and `/usr/local` replacement pairs *additively*
+  alongside the original `:repository` pair — don't drop `:repository`. `build.sh` treats a failed patch
+  apply as a hard build failure (by design — don't reintroduce silent skipping).
 - **`patch` must be an explicit `requirements.build` dep** in `meta.yaml` — macOS's system `patch` is an
   old BSD version that silently skips unmatched hunks instead of failing.
 - **Don't rely on `conda config --set plugins.use_sharded_repodata false`** to work around CEP-16 shard
