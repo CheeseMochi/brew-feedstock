@@ -31,12 +31,14 @@ does the right thing, not just that it still applies.
 `recipe/conda-brew-path-rewrite.patch` rewrites brew's bottle relocation so bottles built for
 `/opt/homebrew` or `/usr/local` install into `$CONDA_PREFIX/homebrew`. `build.sh` applies it to
 the copy at `$PREFIX/homebrew` (not `$SRC_DIR`, which is build.sh's default cwd) and the build now
-fails loudly if it doesn't apply cleanly. The patch touches three Ruby files:
+fails loudly if it doesn't apply cleanly. The patch touches `bin/brew` and four Ruby files:
 - `Library/Homebrew/bottle_specification.rb` — relaxes `compatible_locations?`
 - `Library/Homebrew/formula_installer.rb` — forces `skip_linkage = false`
-- `Library/Homebrew/keg_relocate.rb` — adds `/opt/homebrew` and `/usr/local` as replacement pairs,
-  additively alongside the original `:repository` pair (an earlier version of this patch dropped
-  `:repository` entirely — don't reintroduce that)
+- `Library/Homebrew/keg_relocate/placeholders.rb` — adds `/opt/homebrew` and `/usr/local` as
+  replacement pairs, additively alongside the original `:repository` pair (an earlier version of this
+  patch dropped `:repository` entirely — don't reintroduce that)
+- `Library/Homebrew/keg_relocate/build_prefix.rb` — warns and skips instead of raising when the conda
+  prefix is longer than the bottle's build prefix
 
 ### Structure
 

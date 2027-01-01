@@ -191,20 +191,20 @@ check_file_contains "bottle_specification.rb: compatible_locations? unconditiona
     "$homebrew_dir/Library/Homebrew/bottle_specification.rb" "bottle is compatible regardless of its declared cellar"
 check_file_contains "formula_installer.rb: skip_linkage forced false" \
     "$homebrew_dir/Library/Homebrew/formula_installer.rb" "Always run relocation"
-check_file_contains "keg_relocate.rb: /opt/homebrew replacement pair" \
-    "$homebrew_dir/Library/Homebrew/keg_relocate.rb" "default_macos_arm"
+check_file_contains "keg_relocate/placeholders.rb: /opt/homebrew replacement pair" \
+    "$homebrew_dir/Library/Homebrew/keg_relocate/placeholders.rb" "default_macos_arm"
 # A conda prefix is always longer than /opt/homebrew, and relocate_build_prefix
 # rewrites in place with null padding (can only shrink or hold length), so every
 # bottle carrying literal build-prefix strings in its binaries -- openssl@3 --
 # trips the size mismatch. Upstream raises and aborts the install; this patch
 # must warn and skip instead. A published build that lost this hunk shipped and
 # broke `brew install openssl@3`; test_e2e.sh Step 3c is the runtime half.
-check_file_contains "keg_relocate.rb: size mismatch warns and skips" \
-    "$homebrew_dir/Library/Homebrew/keg_relocate.rb" "Skipping build-prefix patch for"
+check_file_contains "keg_relocate/build_prefix.rb: size mismatch warns and skips" \
+    "$homebrew_dir/Library/Homebrew/keg_relocate/build_prefix.rb" "Skipping build-prefix patch for"
 # brew 7.0+ raises ArgumentError up front for a longer prefix; the patch returns
 # early ahead of it, so upstream's (now unreachable) raises stay in the file.
-check_file_contains "keg_relocate.rb: longer-prefix guard returns early" \
-    "$homebrew_dir/Library/Homebrew/keg_relocate.rb" "if new_prefix.to_s.bytesize > old_prefix.to_s.bytesize"
+check_file_contains "keg_relocate/build_prefix.rb: longer-prefix guard returns early" \
+    "$homebrew_dir/Library/Homebrew/keg_relocate/build_prefix.rb" "if new_prefix.to_s.bytesize > old_prefix.to_s.bytesize"
 check_file_contains "bin/brew: HOMEBREW_PREFIX aligned with resolved repository" \
     "$homebrew_dir/bin/brew" 'HOMEBREW_PREFIX="${HOMEBREW_REPOSITORY}"'
 

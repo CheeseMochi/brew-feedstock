@@ -56,7 +56,9 @@ patch_content="$(cat "$PATCH_FILE")"
 check_contains "patch has unified diff header (diff --git)" "$patch_content" "diff --git"
 check_contains "targets bottle_specification.rb" "$patch_content" "bottle_specification.rb"
 check_contains "targets formula_installer.rb" "$patch_content" "formula_installer.rb"
-check_contains "targets keg_relocate.rb" "$patch_content" "keg_relocate.rb"
+# Upstream split keg_relocate.rb into keg_relocate/*.rb between 7.0.13 and 7.0.24.
+check_contains "targets keg_relocate/placeholders.rb" "$patch_content" "+++ b/Library/Homebrew/keg_relocate/placeholders.rb"
+check_contains "targets keg_relocate/build_prefix.rb" "$patch_content" "+++ b/Library/Homebrew/keg_relocate/build_prefix.rb"
 check_contains "targets bin/brew" "$patch_content" "bin/brew"
 
 # Check for key changes the patch should introduce:
@@ -71,7 +73,7 @@ check_contains "targets bin/brew" "$patch_content" "bin/brew"
 #    published build that lost this hunk aborted every such install -- see
 #    test_e2e.sh Step 3c for the runtime half of this guard.
 check_contains "makes compatible_locations? unconditionally true" "$patch_content" "bottle is compatible regardless of its declared cellar"
-check_contains "sets skip_linkage to false" "$patch_content" "skip_linkage = false"
+check_contains "sets skip_linkage to false" "$patch_content" "+    skip_linkage = false"
 check_contains "aligns HOMEBREW_PREFIX with resolved repository in bin/brew" "$patch_content" 'HOMEBREW_PREFIX="${HOMEBREW_REPOSITORY}"'
 check_contains "warns and skips instead of raising on build-prefix size mismatch" "$patch_content" "Skipping build-prefix patch for"
 # brew 7.0+ raises ArgumentError up front for a longer prefix (before any
@@ -107,7 +109,8 @@ if git clone --depth 1 --branch "$VERSION" https://github.com/Homebrew/brew.git 
         for target_file in \
             Library/Homebrew/bottle_specification.rb \
             Library/Homebrew/formula_installer.rb \
-            Library/Homebrew/keg_relocate.rb \
+            Library/Homebrew/keg_relocate/placeholders.rb \
+            Library/Homebrew/keg_relocate/build_prefix.rb \
             bin/brew; do
             target="$TMPDIR_PATCH/brew-source/$target_file"
             if [ -f "$target" ]; then
@@ -122,7 +125,8 @@ if git clone --depth 1 --branch "$VERSION" https://github.com/Homebrew/brew.git 
         for target_file in \
             Library/Homebrew/bottle_specification.rb \
             Library/Homebrew/formula_installer.rb \
-            Library/Homebrew/keg_relocate.rb \
+            Library/Homebrew/keg_relocate/placeholders.rb \
+            Library/Homebrew/keg_relocate/build_prefix.rb \
             bin/brew; do
             target="$TMPDIR_PATCH/brew-source/$target_file"
             if [ -f "${target}.orig" ] && [ -f "$target" ]; then
@@ -136,8 +140,18 @@ if git clone --depth 1 --branch "$VERSION" https://github.com/Homebrew/brew.git 
             fi
         done
 
+        # The literal-path pairs must be added beside upstream's :repository
+        # pair, not replace it. Checked in the patched source, not the patch
+        # text, so losing the line fails however it was lost. The needle is the
+        # placeholder -> location line; the reverse mapping has its arguments
+        # the other way round and doesn't match.
+        check_contains "keeps upstream's :repository replacement pair" \
+            "$(cat "$TMPDIR_PATCH/brew-source/Library/Homebrew/keg_relocate/placeholders.rb" 2>/dev/null || true)" \
+            "add_replacement_pair(:repository, REPOSITORY_PLACEHOLDER, HOMEBREW_REPOSITORY.to_s)"
+
         # Cleanup orig files
         rm -f "$TMPDIR_PATCH/brew-source/Library/Homebrew/"*.orig
+        rm -f "$TMPDIR_PATCH/brew-source/Library/Homebrew/keg_relocate/"*.orig
         rm -f "$TMPDIR_PATCH/brew-source/bin/"*.orig
     fi
 else
